@@ -1,6 +1,8 @@
 import QRCode from 'qrcode';
 import { Link } from './link.js';
 import { SwingDetector, validSwing, length } from './swing.js';
+import { Rally } from './physics.js';
+import { createCourt } from './court.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -46,12 +48,31 @@ window.addEventListener('pagehide', () => link?.stop());
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 function tv() {
+  const gameMode = params.has('game');
+  const rally = gameMode ? new Rally() : null;
   app.innerHTML = `<section class="intro"><div><p class="eyebrow">Your phone is the racket</p><h1>Ready. Pair. Swing.</h1><p>Connect your phone. Try a few easy swings.<br>Let’s get the feel right before we hit the court.</p></div><div class="pill" id="connection-pill"><span class="dot"></span><span id="connection">Create a room to begin</span></div></section>
   <div class="grid"><section class="card pair-card"><h2><span class="step">1</span> Join the room</h2><p class="small">Scan this code with your phone camera.</p><div class="qr-wrap" id="qr-wrap"><span class="small muted">Your QR code will appear here</span></div><div id="room-code" class="room-code">— — —</div><p class="small center">Or open this link and enter the code.</p><a id="join-url" class="join-url center" href="/?controller=1">Controller page</a><p id="error" class="error" role="alert"></p><button class="btn" id="create">Create room</button></section>
   <section class="card lab"><div class="lab-top"><p class="eyebrow">Swing check</p><span id="lab-state">WAITING FOR YOUR PHONE</span></div><div class="swing-zone" id="swing-zone"><div class="orbit"><div class="tennis-ball"></div></div><div class="swing-title" id="swing-title" aria-live="polite">Your first swing starts here.</div><div class="swing-sub" id="swing-sub">Pair your phone to bring this screen to life.</div></div><div class="lab-stats"><div class="lab-stat"><span class="label">Swings received</span><span class="value" id="count">0</span></div><div class="lab-stat"><span class="label">Last strength</span><span class="value" id="strength">—</span></div><div class="lab-stat"><span class="label">Round-trip delay</span><span class="value" id="latency">—</span><span class="value"><small> ms</small></span></div></div></section></div>
   <div class="below"><section class="card note-card"><span class="note-icon">↗</span><div><h3>Start with small swings</h3><p>Hold your phone firmly. Keep clear of people and objects. One swing should add one count.</p></div></section><section class="card note-card"><span class="note-icon">◎</span><div><h3>This is the connection test</h3><p>The court comes next. For now, check swing type, strength, and delay.</p></div></section></div>
   <details class="debug" id="debug"><summary>Connection & sensor details</summary><div class="debug-content"><div><p>Connection: <strong id="route">—</strong> · Sensor processing: <strong id="detect-delay">—</strong></p><label><input type="checkbox" id="relay"> Force WebSocket for a fallback test</label><label><input type="checkbox" id="telemetry"> Show phone sensor readings</label><p class="small">Delay is a round trip from TV to phone and back. It does not include sensor processing or TV display delay.</p><button class="btn light small-btn" id="reset-count">Reset count</button> <button class="btn light small-btn" id="full">Full screen</button><pre id="sensor-data">Sensor readings are off.</pre></div><div><p><strong>Recent swings</strong></p><div class="log" id="log">No swings yet.</div><p class="small" id="wake">Tap Full screen to keep the TV awake where supported.</p></div></div></details>`;
   setText('join-url', location.origin + '/?controller=1');
+  if (gameMode) {
+    document.querySelector('.intro h1').textContent = 'Your rally starts here.';
+    document.querySelector('.stage').innerHTML = '02 <span>/</span> COURT TEST';
+    document.querySelector('footer span:last-child').textContent = 'Court & computer test · Step 2 of 3';
+    document.querySelector('.intro p:not(.eyebrow)').textContent = 'Swing to serve. Your character moves on its own.';
+    document.querySelector('.lab-top .eyebrow').textContent = 'Court test · Step 2';
+    $('swing-zone').innerHTML = '<div id="court-canvas" aria-label="3D tennis court"></div><div class="court-overlay"><strong id="court-message">Swing to serve</strong><span>One rally at a time · No score yet</span></div>';
+    $('lab-state').insertAdjacentHTML('beforebegin', '<label class="difficulty-label">Computer <select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>');
+    $('difficulty').onchange = () => rally.setDifficulty($('difficulty').value);
+    createCourt($('court-canvas'), rally);
+    document.querySelector('.note-card h3').textContent = 'Swing when the ball is near';
+    document.querySelector('.note-card p').textContent = 'Swing to serve. Then swing when the ball comes near your character.';
+    document.querySelectorAll('.note-card h3')[1].textContent = 'Rally test';
+    document.querySelectorAll('.note-card p')[1].textContent = 'Try easy, medium, and hard. Scoring and sound come in step 3.';
+  } else {
+    document.querySelector('.intro').insertAdjacentHTML('beforeend', '<a class="btn" href="/?game=1">Try the court →</a>');
+  }
   $('join-url').href = '/?controller=1';
   let room, count = 0, seen = new Set(), logs = [], pending = new Map(), lastPong = 0;
   const sessionId = Math.random().toString(36).slice(2);
@@ -72,10 +93,15 @@ function tv() {
     seen.add(e.id); if (seen.size > 256) seen.delete(seen.values().next().value);
     count++; setText('count', count); setText('strength', Math.round(e.strength * 100) + '%');
     const title = e.shot[0].toUpperCase() + e.shot.slice(1);
-    setText('swing-title', title + '!'); setText('swing-sub', (e.source === 'touch' ? 'Touch button' : 'Motion sensor') + ' · Received on the TV');
+    if (gameMode) {
+      const result = rally.swing(e);
+      setText('court-message', result.hit ? (result.kind === 'serve' ? 'Serve!' : title + '!') : 'Too early or out of reach');
+    } else {
+      setText('swing-title', title + '!'); setText('swing-sub', (e.source === 'touch' ? 'Touch button' : 'Motion sensor') + ' · Received on the TV');
+      $('swing-zone').classList.remove('flash'); void $('swing-zone').offsetWidth; $('swing-zone').classList.add('flash');
+    }
     setText('detect-delay', e.source === 'motion' ? Math.round(e.detectionMs || 0) + ' ms' : 'Touch input');
     setText('lab-state', 'SWING RECEIVED');
-    $('swing-zone').classList.remove('flash'); void $('swing-zone').offsetWidth; $('swing-zone').classList.add('flash');
     logs.unshift('#' + count + ' · ' + title + ' · ' + Math.round(e.strength * 100) + '% · ' + route + ' · ' + e.source);
     logs = logs.slice(0, 8); $('log').replaceChildren(...logs.map(t => { const div = document.createElement('div'); div.textContent = t; return div; }));
     // This is receipt feedback, not ball contact. Ball physics belongs to step 2.
@@ -110,6 +136,7 @@ function tv() {
   $('reset-count').onclick = () => { count = 0; logs = []; setText('count', 0); setText('log', 'No swings yet.'); };
   $('full').onclick = () => { keepAwake(); document.documentElement.requestFullscreen?.().catch(() => {}); };
   setInterval(() => {
+    if (gameMode && $('court-message') && rally.message.includes('·')) setText('court-message', rally.message);
     if (!link?.peerPresent) return;
     const id = sessionId + '-' + ++pingSeq;
     pending.set(id, performance.now()); link.send({ type: 'ping', id, debug: $('telemetry').checked });

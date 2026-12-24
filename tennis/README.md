@@ -1,10 +1,12 @@
-# Rally Room — step 1
+# Rally Room — step 2
 
-A browser tennis controller test. The TV creates a room. A phone joins by QR code or room code. The phone sends swing input to the TV.
+A browser tennis rally test. The TV creates a room. A phone joins by QR code or room code. The phone sends swing input to the TV.
 
-**This is the pairing and motion test. It is not the full tennis game yet.**
+**Step 2 adds a 3D court, ball flight, automatic player movement, and a computer opponent.**
 
-The live test uses the `codex/tennis-step-1` branch.
+Open the site with `/?game=1` on the TV or laptop to try the court. The original pairing test remains at `/`.
+
+Swing once to serve. Swing again when the ball returns near your character. Choose Easy, Medium, or Hard above the court. A rally ends on an out ball, a net ball, or a missed return. Swing to start another rally. There is no score yet.
 
 ## What works
 
@@ -41,7 +43,7 @@ You do not need to install an app on the TV or phone. You need a free Cloudflare
 | Setting | Value |
 | --- | --- |
 | Worker name | `rally-room-tennis` |
-| Production branch | `codex/tennis-step-1` |
+| Production branch | `codex/tennis-step-2` |
 | Root directory | `tennis` |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
