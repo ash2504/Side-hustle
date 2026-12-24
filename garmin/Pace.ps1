@@ -22,7 +22,7 @@ function Get-Updates($key,$from){
  if($token.access_token){$token=$token.access_token}
  $today=(Get-Date).Date
  $start=$today.AddDays(-6)
- if($from){$start=[datetime]::ParseExact($from,'yyyy-MM-dd',$null).AddDays(-1)}
+ if($from){$start=@($start,[datetime]::ParseExact($from,'yyyy-MM-dd',$null).AddDays(-1)) | Sort-Object | Select-Object -First 1}
  $rows=[Collections.Generic.List[object]]::new()
  $failed=@()
  while($start -le $today){
@@ -57,7 +57,7 @@ $page=@'
 <p id=range></p><aside id=insight></aside><main id=cards></main><h2>Activities</h2><article style="overflow:auto" id=list></article><footer><small>Daily averages unless marked total. Missing days are excluded. Charts show recorded values. Hover for dates.</small></footer><div id=tip hidden></div>
 <script>
 const $=id=>document.getElementById(id),day=86400000,iso=t=>new Date(t).toISOString().slice(0,10),today=()=>iso(Date.now()-new Date().getTimezoneOffset()*60000)
-let db={days:{},acts:{}},period='30 Days',busy=false
+let db={days:{},acts:{}},period='Today',busy=false
 const groups=[
 ['Daily movement','#bafa53',['Steps','','totalSteps steps'],['Distance','km','totalDistanceMeters totalDistanceInMeters',.001],['Calories','kcal','totalKilocalories totalCalories'],['Active minutes','min','intensityMinutes activeMinutes']],
 ['Heart & recovery','#ff816e',['Resting heart rate','bpm','restingHeartRate restingHeartRateInBeatsPerMinute'],['Peak heart rate','bpm','maxHeartRate maxHeartRateInBeatsPerMinute'],['Overnight HRV','ms','lastNightAvg lastNightAverage hrvLastNightAvg'],['Stress','/100','averageStressLevel avgStressLevel'],['Body Battery peak','/100','bodyBatteryHighestValue highestBodyBattery'],['Recovery time','h','recoveryTimeInMinutes',1/60]],
@@ -77,6 +77,17 @@ function ingest(x,date){
  return}
  if(d){
  let obj={...x,...x.allDayStress,...x.bodyBattery,...x.hrvSummary}
+ // Garmin Personal API v2 groups daily metrics by category.
+ obj.totalSteps??=x.movement?.steps?.value
+ obj.totalDistanceMeters??=x.movement?.steps?.distanceInMeters
+ obj.totalKilocalories??=x.calories?.burnedTotal
+ obj.restingHeartRate??=x.heartRate?.restingValue
+ obj.maxHeartRate??=x.heartRate?.maxValue
+ obj.averageStressLevel??=x.stress?.avgLevel
+ obj.bodyBatteryHighestValue??=x.bodyBattery?.maxValue
+ let minutes=x.intensityMinutes
+ if(minutes && typeof minutes==='object' && (minutes.moderate!=null||minutes.vigorous!=null))
+   obj.intensityMinutes=(minutes.moderate??0)+(minutes.vigorous??0)
  obj.sleepScore=x.sleepScores?.overall?.value??x.sleepScores?.overallScore??x.sleepScore
  obj.intensityMinutes??=x.moderateIntensityMinutes!=null?x.moderateIntensityMinutes+(x.vigorousIntensityMinutes||0):undefined
  obj.sleepTimeSeconds??=x.deepSleepSeconds!=null?x.deepSleepSeconds+(x.lightSleepSeconds||0)+(x.remSleepSeconds||0):undefined
