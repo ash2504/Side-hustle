@@ -1,0 +1,7 @@
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="1">
+  <iq:application id="d91977ccdc744cdc816191e63a259f18" entry="FamMilesApp" name="@Strings.AppName" launcherIcon="@Drawables.Icon" type="watch-app" minSdkVersion="4.2.0">
+    <iq:products><iq:product id="vivoactive5"/></iq:products>
+    <iq:permissions/>
+    <iq:languages><iq:language>eng</iq:language></iq:languages>
+  </iq:application>
+</iq:manifest>
