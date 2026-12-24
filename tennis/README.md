@@ -4,6 +4,8 @@ A browser tennis controller test. The TV creates a room. A phone joins by QR cod
 
 **This is the pairing and motion test. It is not the full tennis game yet.**
 
+The live test uses the `codex/tennis-step-1` branch.
+
 ## What works
 
 - Six-character room codes and a QR link.
