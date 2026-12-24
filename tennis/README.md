@@ -187,3 +187,5 @@ Send these results:
 - Whether the phone reconnected after locking.
 
 Stop here. Step 2 starts only after this test and your feedback.
+
+Step 2 deployment: use the court URL above for the live test.
