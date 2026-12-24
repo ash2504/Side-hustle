@@ -50,7 +50,18 @@ $page=@'
 <style>
 *{box-sizing:border-box}body{background:#090e14;color:#f3f7fc;font:15px 'Segoe UI',sans-serif;margin:auto;max-width:1410px;padding:3vw}header,nav,footer,.flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}b.logo{font:italic 900 26px Arial;letter-spacing:2px}em,a{color:#bafa53}small,p,summary{color:#9faec1}h1{font-size:clamp(30px,4vw,52px);letter-spacing:-2px;margin:35px 0 8px}button,input,label{font:inherit;cursor:pointer;color:inherit;background:#18212c;border:1px solid #283341;border-radius:9px;padding:10px 15px;color-scheme:dark}button:hover,label:hover{border-color:#bafa53}.on,#refresh{background:#bafa53;color:#101815;font-weight:650}nav{gap:5px;margin:25px 0}nav button{font-size:13px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,258px),1fr));gap:14px}article,aside,details{background:#111923;border:1px solid #23303e;border-radius:16px;padding:20px;min-width:0}aside{border-left:4px solid #bafa53;line-height:1.7}h2{font-size:20px;margin:32px 0 15px}strong{display:block;font-size:32px;margin:12px 0 4px;font-variant-numeric:tabular-nums}strong small{font-size:15px}canvas{width:100%;height:83px;display:block;margin-top:12px}summary{cursor:pointer}details,footer{margin:20px 0}#status{color:#c6d6e6}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:13px;border-bottom:1px solid #26303b}th{color:#99aaba}#tip{pointer-events:none;position:fixed;background:#ecf4ff;color:#101924;padding:8px;border-radius:6px}button:disabled{opacity:.5}
 </style>
-<header><b class=logo><em>///</em> PACE</b><div class=flex><small id=sync></small><label>Import ZIP<input hidden type=file id=file accept=".zip,.json"></label><button id=refresh>↻ Refresh Data</button></div></header>
+<header><b class=logo><em>///</em> PACE</b><div class=flex><label>Import ZIP<input hidden type=file id=file accept=".zip,.json"></label><button id=refresh>↻ Refresh Data</button></div></header>
+<style>
+#times{display:flex;gap:16px 42px;flex-wrap:wrap;margin-top:24px;padding:16px 0;border-block:1px solid #283341;font-variant-numeric:tabular-nums}
+#times span{display:block;margin-top:4px;font-weight:600}
+#age[data-state=Fresh]{color:#bafa53}#age[data-state=Delayed]{color:#ffbe61}#age[data-state=Outdated]{color:#ff816e}
+</style>
+<div id=times>
+<div title="End of the latest daily summary from Garmin. This can differ from the watch sync time."><small>Garmin data through</small><span id=through>Awaiting refresh</span></div>
+<div><small>Last successful refresh</small><span id=sync>—</span></div>
+<div><small>Data age</small><span id=age>—</span></div>
+<div><small>Local time zone</small><span id=zone></span></div>
+</div>
 <h1>Health & fitness</h1><div id=status role=status></div>
 <details id=setup><summary>Connect Garmin</summary><p>Open <a href="https://connect.garmin.com/app/settings/personalApiToken" target=_blank rel=noopener>Garmin Personal API</a>. Create a personal key. Enter it here once. Windows protects the saved key for your account. Your history stays in %LOCALAPPDATA%\PaceLocal.</p><input id=key type=password autocomplete=off placeholder="Personal API key"> <button id=save>Save key</button></details>
 <nav id=filters></nav><div id=custom hidden><input type=date id=begin> to <input type=date id=finish> <button id=apply>Apply</button></div>
@@ -109,6 +120,33 @@ function graph(c,p,color){
  c.onmousemove=e=>{let [d,n]=p[Math.round(e.offsetX/c.clientWidth*(p.length-1))],t=$('tip');t.hidden=false;t.style.left=Math.min(innerWidth-190,e.clientX)+'px';t.style.top=e.clientY-45+'px';t.textContent=d+' · '+fmt(n)}
  c.onmouseleave=()=>$('tip').hidden=true
 }
+function latestSummary(rows){
+ let latest=null
+ for(let row of rows){
+  let entries=Array.isArray(row?.data)?row.data:[]
+  for(let entry of entries){
+   let stamp=entry?.wellnessChronology?.endTimestampGmt
+   if(typeof stamp!=='string'||entry.includesWellnessData===false)continue
+   let ms=Date.parse(/(Z|[+-]\d\d:\d\d)$/i.test(stamp)?stamp:stamp+'Z')
+   if(Number.isFinite(ms)&&(latest===null||ms>latest))latest=ms
+  }
+ }
+ return latest
+}
+function updateTimes(){
+ const format=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
+ $('zone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone
+ $('sync').textContent=db.sync?format(db.sync):'No successful refresh'
+ $('through').textContent=db.through?format(db.through):('through' in db?'Unavailable':'Click Refresh Data')
+ let age=$('age'),diff=Date.now()-db.through
+ age.dataset.state=''
+ if(!db.through||diff<0){age.textContent=db.through?'Timestamp in future':'Unavailable';return}
+ let min=Math.floor(diff/60000),state=diff<900000?'Fresh':diff<=3600000?'Delayed':'Outdated'
+ let elapsed=min<1?'Under 1 min':min<60?min+' min':Math.floor(min/60)+' h '+min%60+' min'
+ age.dataset.state=state
+ age.textContent='● '+state+' · '+elapsed
+}
+setInterval(updateTimes,10000)
 function render(){
  let days=structuredClone(db.days),acts=Object.values(db.acts).sort((a,b)=>b.d.localeCompare(a.d))
  for(let a of acts){let r=days[a.d]??={};r['Workout time · total']=(r['Workout time · total']||0)+a.m}
@@ -118,7 +156,7 @@ function render(){
  else if(n){let t=new Date(end);if(period.includes('Days'))start=iso(+t-(n-1)*day);else{let m=t.getUTCMonth()-(n==1?12:n),y=t.getUTCFullYear();start=iso(Date.UTC(y,m,Math.min(t.getUTCDate(),new Date(Date.UTC(y,m+1,0)).getUTCDate())+1))}}
  let prev=iso(Date.parse(start)*2-Date.parse(end)-day)
  $('range').textContent=start+' — '+end+(period=='All Time'?'':'   /   Compared with '+prev+' — '+iso(Date.parse(start)-day))
- $('sync').textContent=db.sync?'Last sync '+new Date(db.sync).toLocaleString():'No successful sync yet'
+ updateTimes()
  $('cards').replaceChildren();let insights=[]
  for(let [title,color,...items] of groups){
  let h=document.createElement('h2'),s=document.createElement('section');h.textContent=title;$('cards').append(h,s)
@@ -155,6 +193,7 @@ async function run(fn){
 $('save').onclick=()=>run(async()=>{await post('key',$('key').value.trim());$('key').value='';$('setup').open=false;return 'Key saved. Click Refresh Data.'})
 $('refresh').onclick=()=>run(async()=>{
  let r=await post('refresh',db.last||'');ingest(r.rows)
+ if(!r.failed.some(f=>f.startsWith('Daily ')))db.through=latestSummary(r.rows)
  if(!r.failed.length){db.last=r.date;db.sync=Date.now()}
  await post('store',JSON.stringify(db))
  return r.failed.length?'Incomplete refresh. Check these sources: '+r.failed.join(', '):'Refresh complete. '+Object.keys(db.days).length+' days stored.'
