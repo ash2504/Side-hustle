@@ -20,15 +20,16 @@ export class Rally {
   swing({ shot = 'forehand', strength = 0.6 } = {}) {
     if (this.phase === 'ready' || this.phase === 'over') {
       this.reset(); this.phase = 'rally'; this.ball = { x: this.playerX, y: 1.35, z: 4.1, vx: 0, vy: 0, vz: 0 };
-      this.aim(this.ball, (shot === 'backhand' ? -1 : 1) * 1.1, -3.8, 8 + strength * 4);
+      this.aim(this.ball, (shot === 'backhand' ? -1 : 1) * 1.1, -3.8, 7 + strength * 3);
       this.lastHitter = 'player'; this.message = 'Serve in play'; this.lastShot = 'serve'; return { hit: true, kind: 'serve' };
     }
-    if (this.phase !== 'rally' || this.ball.vz <= 0 || this.ball.z < 2.1 || this.ball.z > 5.6 || this.ball.y > 2.8 || Math.abs(this.ball.x - this.playerX) > 1.6) {
+    if (shot === 'serve') { this.message = 'Serve after this rally'; return { hit: false }; }
+    if (this.phase !== 'rally' || this.ball.vz <= 0 || this.ball.z < 1.2 || this.ball.z > 6.1 || this.ball.y > 3.2 || Math.abs(this.ball.x - this.playerX) > 2.2) {
       this.message = 'Too early or out of reach'; return { hit: false };
     }
     const offset = clamp((this.ball.z - 3.8) / 1.8, -1, 1);
     const side = shot === 'backhand' ? -1 : 1;
-    this.aim(this.ball, clamp(side * (1.1 + offset * 2), -3.4, 3.4), -4.1, 8 + strength * 7);
+    this.aim(this.ball, clamp(side * (1.1 + offset * 2), -3.4, 3.4), -4.1, 7 + strength * 5);
     this.lastHitter = 'player'; this.bounces = 0; this.lastShot = shot;
     this.message = shot + ' return'; return { hit: true, kind: shot };
   }
@@ -38,9 +39,9 @@ export class Rally {
     if (this.phase !== 'rally') return;
     const b = this.ball;
     const target = b.vz > 0 ? clamp(b.x + b.vx * Math.max(0, (4.2 - b.z) / Math.max(1, b.vz)), -3.5, 3.5) : 0;
-    this.playerX += clamp(target - this.playerX, -dt * 5.3, dt * 5.3);
+    this.playerX += clamp(target - this.playerX, -dt * 7.2, dt * 7.2);
     const cpuTarget = b.vz < 0 ? clamp(b.x + b.vx * Math.max(0, (-4.1 - b.z) / Math.min(-1, b.vz)), -3.4, 3.4) : 0;
-    const cpuSpeed = { easy: 2.9, medium: 4.2, hard: 5.8 }[this.difficulty];
+    const cpuSpeed = { easy: 2.4, medium: 3.7, hard: 5.2 }[this.difficulty];
     this.cpuX += clamp(cpuTarget - this.cpuX, -dt * cpuSpeed, dt * cpuSpeed);
     const oldZ = b.z;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vy -= GRAVITY * dt;
@@ -56,11 +57,12 @@ export class Rally {
       if (Math.abs(b.x - this.cpuX) < ({ easy: 0.9, medium: 1.25, hard: 1.65 }[this.difficulty])) {
         const chance = { easy: 0.58, medium: 0.83, hard: 0.98 }[this.difficulty];
         if (Math.random() < chance) {
-          this.aim(b, clamp(this.playerX + (Math.random() - 0.5) * 3.2, -3.5, 3.5), 4.2, 8.5 + ({ easy: 0, medium: 2, hard: 4 }[this.difficulty]));
+          this.aim(b, clamp(this.playerX + (Math.random() - 0.5) * 3.2, -3.5, 3.5), 4.2, 7 + ({ easy: 0, medium: 1.5, hard: 3 }[this.difficulty]));
           this.lastHitter = 'cpu'; this.bounces = 0; this.message = 'Computer returns';
         } else { this.lastHitter = 'cpu-miss'; }
       }
     }
+    if (this.lastHitter === 'cpu' && b.vz > 0 && b.z > 1.2 && b.z < 6.1) this.message = 'Swing now!';
     if (b.z < -7.2 || b.z > 7.2) this.finish(b.z < 0 ? 'Computer missed' : 'You missed');
   }
 }

@@ -41,16 +41,15 @@ try {
   await host.waitForFunction(() => /^\d+$/.test(document.getElementById('latency').textContent));
   console.log('PASS: QR room, phone join, WebRTC, round-trip latency');
 
-  await phone.locator('#swing').click(); await wait(host, 'count', '1'); await wait(phone, 'feedback', 'Received');
-  await phone.locator('#shot').selectOption('backhand');
+  await phone.locator('#forehand').click(); await wait(host, 'count', '1'); await wait(phone, 'feedback', 'Received');
   await phone.waitForTimeout(450);
-  await phone.locator('#swing').click(); await wait(host, 'count', '2'); await wait(host, 'swing-title', 'Backhand');
+  await phone.locator('#backhand').click(); await wait(host, 'count', '2'); await wait(host, 'swing-title', 'Backhand');
   console.log('PASS: touch swings reach TV and receipt returns');
 
   await host.locator('#debug summary').click();
   await host.locator('#relay').check();
   await wait(host, 'route', 'WebSocket');
-  await phone.waitForTimeout(500); await phone.locator('#swing').click(); await wait(host, 'count', '3');
+  await phone.waitForTimeout(500); await phone.locator('#forehand').click(); await wait(host, 'count', '3');
   await wait(host, 'log', 'WebSocket');
   console.log('PASS: forced WebSocket fallback carries swings');
 
@@ -65,7 +64,7 @@ try {
   await phoneContext.setOffline(false);
   await phone.evaluate(() => window.dispatchEvent(new Event('online')));
   await wait(phone, 'connection', 'TV connected');
-  await phone.waitForTimeout(600); await phone.locator('#swing').click(); await wait(host, 'count', '4');
+  await phone.waitForTimeout(600); await phone.locator('#forehand').click(); await wait(host, 'count', '4');
   console.log('PASS: reconnect after network loss');
 
   await phone.reload(); await phone.locator('#join').click(); await wait(phone, 'connection', 'TV connected');
@@ -92,7 +91,7 @@ try {
   // Reopen TV from its saved host token, then prove fallback still works.
   await host.reload(); await wait(host, 'connection', 'Phone paired');
   assert.equal(await host.locator('#room-code').textContent(), code);
-  await phone.waitForTimeout(600); await phone.locator('#swing').click(); await wait(host, 'count', '1');
+  await phone.waitForTimeout(600); await phone.locator('#forehand').click(); await wait(host, 'count', '1');
   console.log('PASS: TV reload resumes the same room');
   await host.waitForFunction(() => /^\d+$/.test(document.getElementById('latency').textContent));
 
@@ -124,7 +123,7 @@ try {
   await fallbackPhone.goto(base + '/?controller=1&room=' + fallbackCode); await fallbackPhone.locator('#join').click();
   await wait(fallbackPhone, 'connection', 'TV connected');
   await fallbackPhone.locator('#motion').click(); await wait(fallbackPhone, 'motion-state', 'not granted');
-  await fallbackPhone.locator('#swing').click(); await wait(fallbackHost, 'count', '1');
+  await fallbackPhone.locator('#forehand').click(); await wait(fallbackHost, 'count', '1');
   await wait(fallbackHost, 'route', 'WebSocket');
   await fallbackHost.screenshot({ path: 'test-results/tv-720p.png', fullPage: true });
   console.log('PASS: no WebRTC and denied motion permission still allow touch play');

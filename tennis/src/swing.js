@@ -3,7 +3,7 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const unit = v => { const n = length(v) || 1; return { x: v.x / n, y: v.y / n, z: v.z / n }; };
 export function validSwing(e) {
   return e && e.type === 'swing' && typeof e.id === 'string' && e.id.length < 100 &&
-    ['forehand', 'backhand', 'serve'].includes(e.shot) && ['motion', 'touch'].includes(e.source) &&
+    ['forehand', 'backhand', 'serve'].includes(e.shot) && ['motion', 'touch', 'camera'].includes(e.source) &&
     Number.isFinite(e.strength) && e.strength >= 0 && e.strength <= 1 && Number.isFinite(e.at);
 }
 export class SwingDetector {

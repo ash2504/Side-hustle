@@ -3,6 +3,7 @@ import { Link } from './link.js';
 import { SwingDetector, validSwing, length } from './swing.js';
 import { Rally } from './physics.js';
 import { createCourt } from './court.js';
+import { startCamera } from './camera.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -66,6 +67,16 @@ function tv() {
     $('lab-state').insertAdjacentHTML('beforebegin', '<label class="difficulty-label">Computer <select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>');
     $('difficulty').onchange = () => rally.setDifficulty($('difficulty').value);
     createCourt($('court-canvas'), rally);
+    setInterval(() => setText('court-message', rally.message), 100);
+    document.querySelector('.pair-card').innerHTML = '<h2><span class="step">1</span> Play with your camera</h2><p class="small">Stand back so the laptop webcam sees your upper body. Raise one hand to serve. Swing that arm across your body to return the ball.</p><video id="camera-preview" autoplay muted playsinline></video><label class="field" for="camera-hand">Playing hand</label><select id="camera-hand"><option value="right">Right</option><option value="left">Left</option></select><button class="btn" id="camera-start">Start camera play</button><button class="btn light hidden" id="camera-stop">Stop camera</button><p class="small" id="camera-state" role="status">Camera stays on this laptop. Allow access after you tap Start.</p><details><summary>Use a phone instead</summary><div class="qr-wrap" id="camera-qr"></div><div class="room-code" id="camera-code"></div><p class="small">Scan this code with your phone for touch buttons.</p></details><button class="hidden" id="create"></button><span class="hidden" id="room-code"></span><span id="error" class="error"></span>';
+    $('camera-start').onclick = async () => {
+      $('camera-start').disabled = true;
+      setText('camera-state', 'Loading camera model…');
+      try {
+        const stop = await startCamera($('camera-preview'), () => $('camera-hand').value, swing => receive({ type: 'swing', id: 'camera-' + Date.now() + '-' + Math.random(), source: 'camera', at: performance.now(), ...swing }, 'Camera'), state => setText('camera-state', state));
+        $('camera-stop').classList.remove('hidden'); $('camera-stop').onclick = () => { stop(); $('camera-stop').classList.add('hidden'); $('camera-start').disabled = false; setText('camera-state', 'Camera stopped.'); };
+      } catch (e) { setText('camera-state', 'Camera could not start: ' + e.message); $('camera-start').disabled = false; }
+    };
     document.querySelector('.note-card h3').textContent = 'Swing when the ball is near';
     document.querySelector('.note-card p').textContent = 'Swing to serve. Then swing when the ball comes near your character.';
     document.querySelectorAll('.note-card h3')[1].textContent = 'Rally test';
@@ -73,7 +84,7 @@ function tv() {
   } else {
     document.querySelector('.intro').insertAdjacentHTML('beforeend', '<a class="btn" href="/?game=1">Try the court →</a>');
   }
-  $('join-url').href = '/?controller=1';
+  if ($('join-url')) $('join-url').href = '/?controller=1';
   let room, count = 0, seen = new Set(), logs = [], pending = new Map(), lastPong = 0;
   const sessionId = Math.random().toString(36).slice(2);
   let pingSeq = 0;
@@ -114,9 +125,10 @@ function tv() {
       if (!room || room.expires <= Date.now()) { room = await api('/api/rooms'); saved.set('rally-host', room); }
       link?.stop();
       setText('room-code', room.code);
-      const canvas = document.createElement('canvas'); $('qr-wrap').replaceChildren(canvas);
+      const canvas = document.createElement('canvas'); (gameMode ? $('camera-qr') : $('qr-wrap')).replaceChildren(canvas);
       await QRCode.toCanvas(canvas, location.origin + '/?controller=1&room=' + room.code, { width: 220, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#173f36', light: '#ffffff' } });
       canvas.setAttribute('aria-label', 'Scan to join room ' + room.code);
+      if (gameMode) setText('camera-code', room.code);
       link = new Link({ ...room, role: 'host', onEvent: receive, onStatus: s => {
         statusView(s); setText('lab-state', s.peer ? 'PHONE CONNECTED' : 'WAITING FOR YOUR PHONE');
         if (!s.peer) { lastPong = 0; setText('latency', '—'); }
@@ -136,7 +148,6 @@ function tv() {
   $('reset-count').onclick = () => { count = 0; logs = []; setText('count', 0); setText('log', 'No swings yet.'); };
   $('full').onclick = () => { keepAwake(); document.documentElement.requestFullscreen?.().catch(() => {}); };
   setInterval(() => {
-    if (gameMode && $('court-message') && rally.message.includes('·')) setText('court-message', rally.message);
     if (!link?.peerPresent) return;
     const id = sessionId + '-' + ++pingSeq;
     pending.set(id, performance.now()); link.send({ type: 'ping', id, debug: $('telemetry').checked });
@@ -150,8 +161,10 @@ function phone() {
   app.innerHTML = `<div class="controller"><p class="eyebrow">Your pocket racket</p><h1>Let’s connect.</h1><p>Open Rally Room on your TV first.</p><section class="card" id="join-card"><h2>Enter the room code</h2><label class="field" for="code">Six characters shown on the TV</label><input id="code" class="code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button class="btn" id="join">Join room</button><p id="error" class="error" role="alert"></p><p class="small">No app install. Keep this browser tab open.</p></section>
   <div id="controls" class="hidden"><div class="controller-status"><span class="pill" id="connection-pill"><span class="dot"></span><span id="connection">Connecting…</span></span><span class="small" id="phone-room"></span></div>
   <section class="card"><p class="eyebrow">Motion setup</p><div class="progress"><span class="active" id="p1"></span><span id="p2"></span><span id="p3"></span></div><h2 id="setup-title">Make it your racket.</h2><p id="setup-copy">Hold the phone upright, with the screen toward you. Use a small, firm grip.</p><label class="field" for="hand">Which hand holds your phone?</label><select id="hand"><option value="right">Right hand</option><option value="left">Left hand</option></select><button class="btn" id="motion">Enable motion</button><button class="btn light hidden" id="calibrate">Calibrate grip</button><p id="motion-state" class="small" role="status">Touch controls work without sensor permission.</p><label class="field" for="sensitivity">Motion sensitivity</label><input id="sensitivity" type="range" min="60" max="150" value="100"><p class="small">Left: needs a stronger swing. Right: detects a lighter swing.</p></section>
-  <section class="card"><p class="eyebrow">Touch backup · always available</p><label class="field" for="shot">Shot type</label><select id="shot"><option value="forehand">Forehand</option><option value="backhand">Backhand</option><option value="serve">Overhead serve</option></select><label class="field" for="power">Touch strength: <span id="power-value">60%</span></label><input id="power" type="range" min="15" max="100" value="60"><button class="swing-button" id="swing">SWING ↗</button><label class="check-label"><input id="serve" type="checkbox"> Make the next motion swing a serve</label><div class="feedback" id="feedback" role="status">Ready for a touch swing.</div><p class="small">An overhead motion is an estimate. Use the serve switch if the phone reads it as a forehand.</p></section>
+  <section class="card"><p class="eyebrow">Touch play · always available</p><label class="field" for="power">Touch strength: <span id="power-value">60%</span></label><input id="power" type="range" min="15" max="100" value="60"><div class="touch-shots"><button class="swing-button" id="forehand">Forehand ↗</button><button class="swing-button backhand" id="backhand">Backhand ↖</button></div><button class="serve-button" id="touch-serve">Serve ↑</button><label class="check-label"><input id="serve" type="checkbox"> Make the next motion swing a serve</label><div class="feedback" id="feedback" role="status">Ready for a touch swing.</div><p class="small">You can use these buttons without motion permission.</p></section>
   <details class="debug"><summary>Sensor & connection details</summary><p>Connection: <strong id="route">—</strong> · Round trip: <strong id="latency">—</strong> ms</p><pre id="phone-sensors">No sensor data yet.</pre><p class="small" id="wake"></p><button class="btn light" id="awake">Keep screen awake</button><p class="small">For this test, vibration means the TV received your swing. Some phones do not support vibration.</p></details><p id="session-error" class="error" role="alert"></p><button class="btn light" id="leave">Use another room</button></div></div>`;
+  const cards = $('controls').querySelectorAll('.card');
+  cards[0].before(cards[1]);
   const detector = new SwingDetector();
   let calibrated = false, learning = false, listening = false, requested = false, samples = [], calibrating = false;
   let fallbackGravity = { x: 0, y: 0, z: 0 }, lastSample = 0, latest, debug = false, lastDebug = 0, seq = 0, lastTouch = -Infinity;
@@ -196,10 +209,13 @@ function phone() {
   $('power').oninput = () => setText('power-value', $('power').value + '%');
   $('sensitivity').oninput = () => { detector.threshold = 2 - Number($('sensitivity').value) / 100; };
   $('hand').onchange = () => { calibrated = false; learning = false; detector.reset(); setText('motion-state', 'Hand changed. Calibrate your grip again.'); };
-  $('swing').onclick = () => {
+  function touchSwing(shot) {
     const at = performance.now(); if (at - lastTouch < 420) return; lastTouch = at;
-    sendSwing({ at, shot: $('shot').value, strength: Number($('power').value) / 100, source: 'touch', detectionMs: 0 });
-  };
+    sendSwing({ at, shot, strength: Number($('power').value) / 100, source: 'touch', detectionMs: 0 });
+  }
+  $('forehand').onclick = () => touchSwing('forehand');
+  $('backhand').onclick = () => touchSwing('backhand');
+  $('touch-serve').onclick = () => touchSwing('serve');
   function onMotion(event) {
     const at = performance.now();
     if (!event.accelerationIncludingGravity || !event.rotationRate) return;
