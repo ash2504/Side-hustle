@@ -6,6 +6,7 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(process.env.TEST_URL || 'http://127.0.0.1:8788/?game=1');
   await page.locator('#court-canvas canvas').waitFor();
+  await page.locator('#score-you').waitFor();
   await page.waitForFunction(() => /^[A-HJ-NP-Z2-9]{6}$/.test(document.querySelector('#room-code')?.textContent));
   await page.locator('#difficulty').selectOption('hard');
   assert.equal(await page.locator('#difficulty').inputValue(), 'hard');
@@ -18,7 +19,7 @@ try {
   assert.equal(await phone.locator('#swing').count(), 0);
   await phone.locator('#touch-serve').click();
   await page.waitForFunction(() => document.querySelector('#count')?.textContent === '1');
-  await page.waitForFunction(() => document.querySelector('#court-message')?.textContent !== 'Swing to serve');
+  await page.waitForFunction(() => document.querySelector('#court-message')?.textContent === 'Serve in play');
   assert.deepEqual(errors, []);
   await phone.screenshot({ path: 'test-results/phone-buttons.png', fullPage: true });
   if (process.env.TEST_CAMERA) {

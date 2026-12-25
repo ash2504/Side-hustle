@@ -65,26 +65,31 @@ function tv() {
     document.querySelector('footer span:last-child').textContent = 'Court & computer test · Step 2 of 3';
     document.querySelector('.intro p:not(.eyebrow)').textContent = 'Swing to serve. Your character moves on its own.';
     document.querySelector('.lab-top .eyebrow').textContent = 'Court test · Step 2';
-    $('swing-zone').innerHTML = '<div id="court-canvas" aria-label="3D tennis court"></div><div class="court-overlay"><strong id="court-message">Swing to serve</strong><span>One rally at a time · No score yet</span></div>';
+    $('swing-zone').innerHTML = '<div id="court-canvas" aria-label="3D tennis court"></div><div class="court-overlay"><strong id="court-message">Serve to start</strong><span>One tennis game per match</span></div>';
+    $('swing-zone').insertAdjacentHTML('afterbegin', '<div class="scoreboard" aria-label="Tennis score"><div class="score-title">GRASS COURT · ONE GAME MATCH</div><div class="score-row"><span>● YOU</span><strong id="score-you">0</strong></div><div class="score-row"><span>COMPUTER</span><strong id="score-cpu">0</strong></div><div class="score-call" id="score-call">One game match</div></div>');
     $('lab-state').insertAdjacentHTML('beforebegin', '<label class="difficulty-label">Computer <select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>');
     $('difficulty').onchange = () => rally.setDifficulty($('difficulty').value);
     setText('lab-state', 'READY FOR CAMERA');
     createCourt($('court-canvas'), rally);
-    setInterval(() => setText('court-message', rally.message), 100);
+    setInterval(() => { setText('court-message', rally.message); const s = rally.score; setText('score-you', s.you); setText('score-cpu', s.cpu); setText('score-call', s.label); }, 100);
     document.querySelector('.pair-card').innerHTML = '<h2><span class="step">1</span> Play with your camera</h2><p class="small">Stand back so the laptop webcam sees your upper body. Raise one hand to serve. Swing that arm across your body to return the ball.</p><video id="camera-preview" autoplay muted playsinline></video><label class="field" for="camera-hand">Playing hand</label><select id="camera-hand"><option value="right">Right</option><option value="left">Left</option></select><button class="btn" id="camera-start">Start camera play</button><button class="btn light hidden" id="camera-stop">Stop camera</button><p class="small" id="camera-state" role="status">Camera stays on this laptop. Allow access after you tap Start.</p><details><summary>Use a phone instead</summary><div class="qr-wrap" id="camera-qr"></div><div class="room-code" id="camera-code"></div><p class="small">Scan this code with your phone for touch buttons.</p></details><button class="hidden" id="create"></button><span class="hidden" id="room-code"></span><span id="error" class="error"></span>';
     $('camera-start').onclick = async () => {
       $('camera-start').disabled = true;
       setText('camera-state', 'Loading camera model…');
       try {
-        const stop = await startCamera($('camera-preview'), () => $('camera-hand').value, swing => receive({ type: 'swing', id: 'camera-' + Date.now() + '-' + Math.random(), source: 'camera', at: performance.now(), ...swing }, 'Camera'), state => setText('camera-state', state));
+        const stop = await startCamera($('camera-preview'), () => $('camera-hand').value, swing => {
+          if (rally.phase === 'rally' && swing.shot === 'serve') swing.shot = rally.expectedShot() || 'forehand';
+          receive({ type: 'swing', id: 'camera-' + Date.now() + '-' + Math.random(), source: 'camera', hand: $('camera-hand').value, at: performance.now(), ...swing }, 'Camera');
+        }, state => setText('camera-state', state));
         setText('connection', 'Camera playing'); setText('lab-state', 'CAMERA PLAYING');
         $('camera-stop').classList.remove('hidden'); $('camera-stop').onclick = () => { stop(); $('camera-stop').classList.add('hidden'); $('camera-start').disabled = false; setText('camera-state', 'Camera stopped.'); setText('connection', 'Camera is ready to start'); setText('lab-state', 'READY FOR CAMERA'); };
       } catch (e) { setText('camera-state', 'Camera could not start: ' + e.message); setText('connection', 'Camera needs attention'); $('camera-start').disabled = false; }
     };
+    $('camera-hand').onchange = () => rally.setHand($('camera-hand').value);
     document.querySelector('.note-card h3').textContent = 'Swing when the ball is near';
     document.querySelector('.note-card p').textContent = 'Swing to serve. Then swing when the ball comes near your character.';
     document.querySelectorAll('.note-card h3')[1].textContent = 'Rally test';
-    document.querySelectorAll('.note-card p')[1].textContent = 'Try easy, medium, and hard. Scoring and sound come in step 3.';
+    document.querySelectorAll('.note-card p')[1].textContent = 'Play one game with tennis scoring. Try easy, medium, and hard.';
   } else {
     document.querySelector('.intro').insertAdjacentHTML('beforeend', '<a class="btn" href="/?game=1">Try the court →</a>');
   }
@@ -109,6 +114,7 @@ function tv() {
     count++; setText('count', count); setText('strength', Math.round(e.strength * 100) + '%');
     const title = e.shot[0].toUpperCase() + e.shot.slice(1);
     if (gameMode) {
+      if (e.hand) rally.setHand(e.hand);
       const result = rally.swing(e);
       setText('court-message', result.hit ? (result.kind === 'serve' ? 'Serve!' : title + '!') : 'Too early or out of reach');
     } else {
@@ -170,6 +176,9 @@ function phone() {
   <details class="debug"><summary>Sensor & connection details</summary><p>Connection: <strong id="route">—</strong> · Round trip: <strong id="latency">—</strong> ms</p><pre id="phone-sensors">No sensor data yet.</pre><p class="small" id="wake"></p><button class="btn light" id="awake">Keep screen awake</button><p class="small">For this test, vibration means the TV received your swing. Some phones do not support vibration.</p></details><p id="session-error" class="error" role="alert"></p><button class="btn light" id="leave">Use another room</button></div></div>`;
   const cards = $('controls').querySelectorAll('.card');
   cards[0].before(cards[1]);
+  const handLabel = document.querySelector('label[for="hand"]');
+  handLabel.textContent = 'Playing hand';
+  cards[1].querySelector('label[for="power"]').before(handLabel, $('hand'));
   const detector = new SwingDetector();
   let calibrated = false, learning = false, listening = false, requested = false, samples = [], calibrating = false;
   let fallbackGravity = { x: 0, y: 0, z: 0 }, lastSample = 0, latest, debug = false, lastDebug = 0, seq = 0, lastTouch = -Infinity;
@@ -177,7 +186,7 @@ function phone() {
   $('code').value = (params.get('room') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
   function sendSwing(s) {
     const id = epoch + '-' + ++seq;
-    const event = { type: 'swing', ...s, id };
+    const event = { type: 'swing', ...s, hand: $('hand').value, id };
     if (!link?.send(event)) { setText('feedback', 'Not connected. Wait for the TV. This swing was not sent.'); return; }
     awaiting.set(id, performance.now());
     setText('feedback', 'Sent ' + s.shot + ' · ' + Math.round(s.strength * 100) + '%');

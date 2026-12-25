@@ -13,7 +13,7 @@ test('serve, flight, and automatic movement work', () => {
 });
 test('early swing does not change the ball, and speed follows strength', () => {
   const weak = new Rally(), strong = new Rally();
-  weak.swing({ strength: 0.2 }); strong.swing({ strength: 1 });
+  weak.swing({ shot: 'serve', strength: 0.2 }); strong.swing({ shot: 'serve', strength: 1 });
   assert.ok(Math.abs(strong.ball.vz) > Math.abs(weak.ball.vz));
   const before = { ...strong.ball };
   assert.equal(strong.swing({ strength: 1 }).hit, false);
@@ -22,6 +22,32 @@ test('early swing does not change the ball, and speed follows strength', () => {
 test('difficulty choices and rally reset work', () => {
   const r = new Rally(); r.setDifficulty('hard'); assert.equal(r.difficulty, 'hard');
   r.setDifficulty('unknown'); assert.equal(r.difficulty, 'hard');
-  r.finish('Out'); assert.equal(r.phase, 'over');
+  r.swing({ shot: 'serve' }); r.finish('Out'); assert.equal(r.phase, 'over');
   assert.equal(r.swing({ shot: 'serve' }).hit, true); assert.equal(r.phase, 'rally');
+});
+test('one game uses tennis points, deuce, and advantage', () => {
+  const r = new Rally();
+  for (const side of ['player','cpu','player','cpu','player','cpu']) {
+    r.swing({ shot: 'serve' }); r.point(side, 'Test');
+  }
+  assert.deepEqual(r.score, { you: '40', cpu: '40', label: 'Deuce' });
+  r.swing({ shot: 'serve' }); r.point('player', 'Test');
+  assert.equal(r.score.you, 'AD');
+  r.swing({ shot: 'serve' }); r.point('player', 'Test');
+  assert.equal(r.phase, 'gameover');
+  assert.equal(r.winner, 'player');
+});
+test('shot side follows the playing hand and a volley is legal', () => {
+  const r = new Rally();
+  r.swing({ shot: 'serve' });
+  Object.assign(r.ball, { x: 1.4, y: 1.2, z: 3.8, vx: 0, vy: -1, vz: 5 });
+  r.lastHitter = 'cpu'; r.playerX = 0; r.bounces = 0;
+  assert.equal(r.expectedShot(), 'forehand');
+  assert.equal(r.swing({ shot: 'backhand' }).hit, false);
+  assert.equal(r.swing({ shot: 'forehand' }).hit, true);
+  r.setHand('left');
+  Object.assign(r.ball, { x: 1.4, y: 1.2, z: 3.8, vx: 0, vy: -1, vz: 5 });
+  r.lastHitter = 'cpu'; r.playerX = 0;
+  assert.equal(r.expectedShot(), 'backhand');
+  assert.equal(r.swing({ shot: 'backhand' }).hit, true);
 });
