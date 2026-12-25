@@ -25,6 +25,31 @@ export function createCourt(container, rally) {
     box(21,height,1.15,0,height/2,-8.4-i*1.15,i%2?seat:stand);
   }
   for (const side of [-1,1]) box(.07,1.3,20,side*5.05,.7,0,rail);
+  const crowd=[];
+  const headGeometry=new THREE.SphereGeometry(.16,8,6);
+  const bodyGeometry=new THREE.SphereGeometry(.22,8,6);
+  const armGeometry=new THREE.CylinderGeometry(.055,.055,.38,6);
+  const skinTones=['#e5a67f','#b87854','#f4c59c','#8c593e'].map(c=>mat(c));
+  const shirtTones=['#f5ead5','#d5c4e2','#85b9a2','#e7a69a','#ead68a'].map(c=>mat(c));
+  function spectator(x,y,z,index){
+    const group=new THREE.Group(); group.position.set(x,y,z);
+    const skin=skinTones[index%skinTones.length], shirt=shirtTones[index%shirtTones.length];
+    const body=new THREE.Mesh(bodyGeometry,shirt);body.position.y=.42;group.add(body);
+    const head=new THREE.Mesh(headGeometry,skin);head.position.y=.79;group.add(head);
+    const arms=[];
+    for(const side of [-1,1]){
+      const pivot=new THREE.Group();pivot.position.set(side*.21,.51,0);
+      const arm=new THREE.Mesh(armGeometry,shirt);arm.position.y=-.17;pivot.add(arm);
+      group.add(pivot);arms.push(pivot);
+    }
+    scene.add(group);crowd.push({group,arms,baseY:y});
+  }
+  for(let row=0;row<2;row++) for(let i=0;i<8;i++){
+    spectator(-7.1+i*2.02,.55+row*.38,-8.4-row*1.15,crowd.length);
+  }
+  for(const side of [-1,1]) for(let i=0;i<4;i++){
+    spectator(side*6.1,.55,-5.6+i*3.5,crowd.length);
+  }
   box(8.4,.08,12.8,0,.01,0,mint);
   const stripe=(w,d,x,z)=>box(w,.012,d,x,.065,z,lineMat);
   for(const x of [-4.1,4.1,-3.1,3.1]) stripe(.045,12.85,x,0);
@@ -60,6 +85,7 @@ export function createCourt(container, rally) {
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.16,18),new THREE.MeshBasicMaterial({color:'#174f38',transparent:true,opacity:.3}));
   shadow.rotation.x=-Math.PI/2; shadow.position.y=.08;scene.add(shadow);
   let last=performance.now(), frame, disposed=false;
+  const crowdStart=last;
   function resize(){const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   const ro=new ResizeObserver(resize);ro.observe(container);resize();
   function loop(now){if(disposed)return;frame=requestAnimationFrame(loop);rally.step((now-last)/1000);last=now;
@@ -68,6 +94,14 @@ export function createCourt(container, rally) {
     player.userData.racket.position.x = rally.hand==='right' ? .54 : -.54;
     player.userData.racket.rotation.z = .14*Math.sin(now/380);
     cpu.userData.racket.rotation.z = -.13*Math.sin(now/490);
+    const waveTime=((now-crowdStart)/1000)%20-4;
+    for(let i=0;i<crowd.length;i++){
+      const person=crowd[i], phase=(waveTime-i*.13)/.9;
+      const lift=phase>0&&phase<1 ? Math.sin(Math.PI*phase) : 0;
+      person.group.position.y=person.baseY+lift*.27;
+      person.arms[0].rotation.z=-2.5*lift;
+      person.arms[1].rotation.z=2.5*lift;
+    }
     renderer.render(scene,camera);
   } frame=requestAnimationFrame(loop);
   return { dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();renderer.dispose();container.replaceChildren();} };
