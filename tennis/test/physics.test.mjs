@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Rally } from '../src/physics.js';
+import { Rally, COURT } from '../src/physics.js';
 
 test('serve, flight, and automatic movement work', () => {
   const r = new Rally();
@@ -50,4 +50,31 @@ test('shot side follows the playing hand and a volley is legal', () => {
   r.lastHitter = 'cpu'; r.playerX = 0;
   assert.equal(r.expectedShot(), 'backhand');
   assert.equal(r.swing({ shot: 'backhand' }).hit, true);
+});
+test('serve starts behind the baseline and alternates diagonal service boxes', () => {
+  const r = new Rally();
+  assert.equal(r.serviceSide, 'right');
+  assert.ok(r.playerZ > COURT.halfLength);
+  assert.ok(r.playerX > 0);
+  r.swing({ shot: 'serve' });
+  assert.ok(r.ball.z > COURT.halfLength);
+  assert.ok(r.ball.vx < 0);
+  r.point('player', 'Test');
+  assert.equal(r.serviceSide, 'left');
+  assert.ok(r.playerZ > COURT.halfLength);
+  assert.ok(r.playerX < 0);
+  r.swing({ shot: 'serve' });
+  assert.ok(r.ball.vx > 0);
+});
+test('each serve first bounces in the opposite service box', () => {
+  for (const side of ['right', 'left']) {
+    const r = new Rally();
+    if (side === 'left') { r.swing({ shot: 'serve' }); r.point('player', 'Test'); }
+    r.swing({ shot: 'serve' });
+    r.cpuX = 99;
+    for (let i = 0; i < 400 && r.bounces === 0; i++) r.step(.01);
+    assert.equal(r.bounces, 1);
+    assert.ok(r.ball.z < 0 && r.ball.z > -3.5);
+    assert.ok(r.ball.x * (side === 'right' ? 1 : -1) < 0);
+  }
 });

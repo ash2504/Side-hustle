@@ -14,12 +14,16 @@ export class Rally {
   }
   reset() {
     this.phase = 'ready';
-    this.ball = { x: 0, y: 1.1, z: 3.8, vx: 0, vy: 0, vz: 0 };
-    this.playerX = 0; this.cpuX = 0; this.bounces = 0; this.lastHitter = null;
-    this.message = 'Serve to start'; this.lastShot = null; this.cpuAttempted = false; this.time = 0;
+    this.playerX = this.serviceSide === 'right' ? 2.05 : -2.05;
+    this.playerZ = 6.9;
+    this.ball = { x: this.playerX, y: 1.1, z: this.playerZ, vx: 0, vy: 0, vz: 0 };
+    this.cpuX = 0; this.bounces = 0; this.lastHitter = null;
+    this.message = 'Serve from the ' + this.serviceSide + ' side';
+    this.lastShot = null; this.cpuAttempted = false; this.time = 0;
   }
   setDifficulty(value) { if (['easy', 'medium', 'hard'].includes(value)) this.difficulty = value; }
   setHand(value) { if (value === 'left' || value === 'right') this.hand = value; }
+  get serviceSide() { return (this.points[0] + this.points[1]) % 2 === 0 ? 'right' : 'left'; }
   get score() {
     const [you, cpu] = this.points;
     if (this.winner) return { you: 'GAME', cpu: 'GAME', label: this.winner === 'player' ? 'You win' : 'Computer wins' };
@@ -42,6 +46,8 @@ export class Rally {
       this.message = (side === 'player' ? 'Your point' : 'Computer point') + ' · ' + reason + ' · Serve again';
     }
     this.ball.vx = this.ball.vy = this.ball.vz = 0;
+    this.playerX = this.serviceSide === 'right' ? 2.05 : -2.05;
+    this.playerZ = 6.9;
   }
   finish(reason) { this.point(this.lastHitter === 'player' ? 'cpu' : 'player', reason); }
   aim(ball, targetX, targetZ, speed) {
@@ -60,9 +66,9 @@ export class Rally {
       if (shot !== 'serve') { this.message = 'Use Serve to start'; return { hit: false, reason: 'serve' }; }
       if (this.phase === 'gameover') this.points = [0, 0];
       this.winner = null; this.reset(); this.phase = 'rally';
-      this.ball = { x: this.playerX, y: 1.35, z: 4.1, vx: 0, vy: 0, vz: 0 };
-      this.aim(this.ball, .9, -3.6, 5.8 + strength * 1.7);
-      this.lastHitter = 'player'; this.message = 'Serve in play'; this.lastShot = 'serve';
+      this.ball = { x: this.playerX, y: 1.35, z: this.playerZ, vx: 0, vy: 0, vz: 0 };
+      this.aim(this.ball, this.serviceSide === 'right' ? -1.9 : 1.9, -2.6, 6.6 + strength * 1.5);
+      this.lastHitter = 'player'; this.message = 'Cross-court serve in play'; this.lastShot = 'serve';
       return { hit: true, kind: 'serve' };
     }
     if (shot === 'serve') { this.message = 'Serve after this point'; return { hit: false }; }
@@ -85,6 +91,7 @@ export class Rally {
     dt = clamp(dt, 0, .035); this.time += dt;
     if (this.phase !== 'rally') return;
     const b = this.ball;
+    this.playerZ += clamp(4.55 - this.playerZ, -dt * 3.1, dt * 3.1);
     const landingX = clamp(b.x + b.vx * Math.max(0, (4.4 - b.z) / Math.max(1, b.vz)), -3.2, 3.2);
     const target = b.vz > 0 ? clamp(landingX - Math.sign(landingX || 1) * .7, -3.2, 3.2) : 0;
     this.playerX += clamp(target - this.playerX, -dt * 3.8, dt * 3.8);

@@ -17,7 +17,9 @@ The first camera start downloads a pose model. Give it a few seconds. The game r
 
 The ball usually bounces before a return. You can also hit a volley before it bounces. Use forehand when the ball is on your racket side. Use backhand when it is on the other side. The game reverses these sides for left handers.
 
-Cartoon spectators fill the stands. A wave moves through the crowd about every 20 seconds.
+Cartoon spectators fill the stands. A wave moves through the crowd about every 20 seconds. The back wall has playful sponsor boards such as ABIBAS and COURT COLA.
+
+The player serves from behind the baseline. The serving side changes after each point. Each serve lands diagonally in the opposite service box.
 
 The score uses 0, 15, 30, 40, deuce, and advantage. One game ends the match. Serve again after each point. Sound and two-player play are still planned.
 

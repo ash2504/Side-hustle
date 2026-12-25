@@ -19,7 +19,7 @@ try {
   assert.equal(await phone.locator('#swing').count(), 0);
   await phone.locator('#touch-serve').click();
   await page.waitForFunction(() => document.querySelector('#count')?.textContent === '1');
-  await page.waitForFunction(() => document.querySelector('#court-message')?.textContent === 'Serve in play');
+  await page.waitForFunction(() => document.querySelector('#court-message')?.textContent === 'Cross-court serve in play');
   assert.deepEqual(errors, []);
   await phone.screenshot({ path: 'test-results/phone-buttons.png', fullPage: true });
   if (process.env.TEST_CAMERA) {
